@@ -265,6 +265,31 @@ describe('我的牌桌（MYTBL）', () => {
     expect(mine.confirming).toEqual([])
   })
 
+  // 重新整理後，刷新時新開的桌只剩 localStorage 裡的 id（t-1900 是即時制）
+  const storeUnknownTable = (item) =>
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { tableId: 't-1900', isMyTurn: false, joinedAt: new Date().toISOString(), ...item },
+      ]),
+    )
+
+  it('still loads a table waiting for confirmation that was opened before a reload', async () => {
+    storeUnknownTable({
+      status: 'confirming',
+      confirmBy: new Date(Date.now() + CONFIRM_MS).toISOString(),
+    })
+    const mine = await run(getMyTables())
+    expect(mine.confirming.map((row) => row.tableId)).toEqual(['t-1900'])
+  })
+
+  it('still asks to confirm a queued realtime table that was opened before a reload', async () => {
+    storeUnknownTable({ status: 'queued', fillsAt: new Date(Date.now()).toISOString() })
+    const mine = await run(getMyTables())
+    expect(mine.playing).toEqual([])
+    expect(mine.confirming.map((row) => row.tableId)).toEqual(['t-1900'])
+  })
+
   it('puts me back in the queue when someone else never confirms', async () => {
     window.history.replaceState(null, '', '/?scenario=decline')
     const target = await joinWaiting('realtime')
