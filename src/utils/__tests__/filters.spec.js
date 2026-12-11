@@ -9,6 +9,10 @@ describe('篩選條件和網址（PRD 7.3 第 3 條）', () => {
     expect(filters.mechanics).toEqual([])
   })
 
+  it('drops names that every object has, like constructor', () => {
+    expect(filtersFromQuery({ types: 'constructor,toString,family' }).types).toEqual(['family'])
+  })
+
   it('keeps only one value for single-choice categories', () => {
     expect(filtersFromQuery({ complexity: 'casual,deep' }).complexity).toEqual(['casual'])
   })
