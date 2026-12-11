@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { modeLabels, paceLabels, tableSortLabels } from '@/api/data/options'
+import { firstValue } from '@/utils/filters'
 
 // 尋找開放桌的搜尋字、遊戲模式、遊戲制度、排序都放在網址（PRD 7.5、產品規則 6.3 上一頁保留條件）。
 // 都在同一頁裡改，用 replace：不多出瀏覽紀錄，從遊戲頁按上一頁回來條件還在。
@@ -9,9 +10,12 @@ export function useTableQuery() {
   const route = useRoute()
   const router = useRouter()
 
-  const pick = (value, labels) => (value in labels ? value : '')
+  const pick = (param, labels) => {
+    const value = firstValue(param)
+    return Object.hasOwn(labels, value) ? value : ''
+  }
 
-  const query = computed(() => route.query.q ?? '')
+  const query = computed(() => firstValue(route.query.q) ?? '')
   const mode = computed(() => pick(route.query.mode, modeLabels))
   const pace = computed(() => pick(route.query.pace, paceLabels))
   const sort = computed(() => pick(route.query.sort, tableSortLabels) || 'newest')

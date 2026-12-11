@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { applyStoredScenario } from '../fake'
+import { applyStoredScenario, loadStored } from '../fake'
 import { getFavorites } from '../favorites'
 import { getMe } from '../me'
 import { FILL_AFTER_MS, getMyTables, joinTable } from '../tables'
@@ -59,5 +59,14 @@ describe('可用性測試的乾淨狀態（#70）', () => {
     open('/?scenario=reset')
     expect((await settle(getMyTables())).playing.length).toBeGreaterThan(0)
     expect((await settle(getMe())).playHistory.length).toBeGreaterThan(0)
+  })
+})
+
+describe('localStorage 裡的資料格式不對', () => {
+  beforeEach(() => localStorage.clear())
+
+  it.each(['{}', '5', 'null', '"abc"'])('uses the default list instead of %s', (stored) => {
+    localStorage.setItem('bga:favorites', stored)
+    expect(loadStored('bga:favorites', ['catan'])).toEqual(['catan'])
   })
 })
