@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { sortLabels } from '@/api/data/options'
-import { filtersFromQuery, filtersToQuery, hasFilters } from '@/utils/filters'
+import { filtersFromQuery, filtersToQuery, firstValue, hasFilters } from '@/utils/filters'
 
 // 搜尋字、篩選條件、排序都放在網址（PRD 7.2 第 8 條、7.3 第 3 條），首頁和搜尋結果頁共用這一份規則：
 // - 從別頁進搜尋結果是 push（上一頁回得去）；已經在搜尋結果頁就 replace（不多出瀏覽紀錄，決定見 #25）
@@ -11,9 +11,12 @@ export function useSearchQuery() {
   const route = useRoute()
   const router = useRouter()
 
-  const query = computed(() => route.query.q ?? '')
+  const query = computed(() => firstValue(route.query.q) ?? '')
   const filters = computed(() => filtersFromQuery(route.query))
-  const sort = computed(() => (route.query.sort in sortLabels ? route.query.sort : 'popular'))
+  const sort = computed(() => {
+    const value = firstValue(route.query.sort)
+    return Object.hasOwn(sortLabels, value) ? value : 'popular'
+  })
 
   function leaveSearch() {
     const back = window.history.state?.back

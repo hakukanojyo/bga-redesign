@@ -16,6 +16,15 @@ const current = structuredClone(openTables)
 // 開過的每一桌（含刷新時新開的），我的牌桌用來查遊戲、桌主、設定；開放桌列表拿掉的還查得到
 const known = new Map(openTables.map((table) => [table.id, table]))
 
+// 查不到時從 id 重建（t-1042 → makeTable(42)）：加入的桌存在 localStorage，
+// 但刷新時新開的桌重新整理後 known 裡沒有
+function tableById(id) {
+  if (!known.has(id)) {
+    known.set(id, makeTable(Number(id.slice(2)) - 1000, new Date().toISOString()))
+  }
+  return known.get(id)
+}
+
 function simulateRefresh() {
   refreshCount += 1
   let removed = 0
@@ -131,7 +140,7 @@ export async function joinTable(tableId) {
   // 即時制同時只能進行一桌（MYTBL-12，2026-11-07）：已經有一桌即時制在對戰，就不能再排即時制——
   // 人在對局裡，人到齊時一定按不到確認，會拖累別桌。回合制不限
   const playingRealtime = mine.some(
-    (item) => item.status === 'playing' && known.get(item.tableId)?.pace === 'realtime',
+    (item) => item.status === 'playing' && tableById(item.tableId).pace === 'realtime',
   )
   if (table.pace === 'realtime' && playingRealtime) {
     await fakeRequest(null)
@@ -189,7 +198,7 @@ function seedReadyCheck(mine, now) {
 // 同桌的其他玩家（假資料）：從桌主名單輪流取，人數是座位數減掉自己。
 // 其他人在倒數的前 16 秒內平均分散、陸續確認（展示時看得到打勾一個一個出現）；holdout 時最後一位一直不按
 function playersOf(item, now) {
-  const table = known.get(item.tableId)
+  const table = tableById(item.tableId)
   const count = table.seats.max - 1
   const step = 16000 / count
   const startedAt = Date.parse(item.confirmBy) - CONFIRM_MS
@@ -215,7 +224,7 @@ function settleConfirming(mine, now) {
         (row) =>
           row !== item &&
           (row.status === 'queued' || row.status === 'confirming') &&
-          known.get(row.tableId)?.pace === 'realtime',
+          tableById(row.tableId).pace === 'realtime',
       )
       others.forEach((row) => mine.splice(mine.indexOf(row), 1))
       // 假資料：之前進行中的即時制當作已經玩完（能確認進入新的一桌，代表上一桌結束了）。
@@ -223,7 +232,7 @@ function settleConfirming(mine, now) {
       mine
         .filter(
           (row) =>
-            row !== item && row.status === 'playing' && known.get(row.tableId)?.pace === 'realtime',
+            row !== item && row.status === 'playing' && tableById(row.tableId).pace === 'realtime',
         )
         .forEach((row) => mine.splice(mine.indexOf(row), 1))
       Object.assign(item, { status: 'playing', autoLeft: others.length })
@@ -257,7 +266,7 @@ function startFilledTables() {
   if (settleConfirming(mine, now)) changed = true
   for (const item of mine) {
     if (item.status === 'queued' && item.fillsAt && Date.parse(item.fillsAt) <= now) {
-      if (known.get(item.tableId)?.pace === 'realtime') startConfirming(item, now)
+      if (tableById(item.tableId).pace === 'realtime') startConfirming(item, now)
       else item.status = 'playing'
       delete item.fillsAt
       changed = true
@@ -270,12 +279,7 @@ function startFilledTables() {
 // 我的牌桌（MYTBL）
 export function getMyTables() {
   const mine = scenario() === 'empty' ? [] : startFilledTables()
-  const rows = mine
-    .map((item) => {
-      const table = known.get(item.tableId)
-      return table ? { ...item, table: withGame(table) } : null
-    })
-    .filter(Boolean)
+  const rows = mine.map((item) => ({ ...item, table: withGame(tableById(item.tableId)) }))
   return fakeRequest({
     playing: rows.filter((row) => row.status === 'playing').sort(byUrgency),
     // 等確認的桌還算排隊中（還沒開始）

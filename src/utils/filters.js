@@ -1,5 +1,8 @@
 import { filterCategories } from '@/api/data/options'
 
+// 同一個參數出現兩次時 vue-router 給陣列，只取第一個
+export const firstValue = (value) => (Array.isArray(value) ? value[0] : value)
+
 // 篩選條件放在網址（PRD 7.3 第 3 條）：?players=2&types=family,classic。
 // 不認得的代號丟掉，單選的只留第一個，手改網址也不會壞
 export function filtersFromQuery(query) {
@@ -7,7 +10,7 @@ export function filtersFromQuery(query) {
     filterCategories.map(({ key, labels, multiple }) => {
       const values = String(query[key] ?? '')
         .split(',')
-        .filter((value) => value in labels)
+        .filter((value) => Object.hasOwn(labels, value))
       return [key, multiple ? [...new Set(values)] : values.slice(0, 1)]
     }),
   )

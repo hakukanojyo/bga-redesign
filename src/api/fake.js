@@ -18,7 +18,10 @@ export function fakeRequest(data) {
 export function loadStored(key, fallback) {
   try {
     const value = localStorage.getItem(key)
-    return value ? JSON.parse(value) : structuredClone(fallback)
+    if (!value) return structuredClone(fallback)
+    const parsed = JSON.parse(value)
+    // 預設是清單、存的卻不是清單（或反過來）時，後面的 filter、map 會出錯
+    return Array.isArray(parsed) === Array.isArray(fallback) ? parsed : structuredClone(fallback)
   } catch {
     return structuredClone(fallback)
   }
